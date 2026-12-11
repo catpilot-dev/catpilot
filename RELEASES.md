@@ -6,6 +6,8 @@ catpilot v0.11.2 (2026-11-09)
 * Plugin framework: `selfdrived.events_filter` hook (two-stage disengagement
   for car plugins), lateral/desire hooks and time-aligned `vTarget` for
   longitudinal plugins, manager restarts the UI if it crashes
+* Plugin framework: `selfdrived.not_running_filter` hook, so a plugin can let
+  engagement continue when only non-driving processes (such as logging) are down
 * Plugins 0.11.2 (see the plugins repo): BMW E9x/E8x Direct Tracking lateral
   controller and steering-only (LKA) mode, speedlimitd map curve look-ahead on
   expressways, Model Selector with the POP driving model carried to 0.11.2,

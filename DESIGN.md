@@ -42,7 +42,7 @@ Nine commits sit on top of upstream (openpilot v0.11.2). This is the entire delt
 | `ui: Factory Reset` | 2 files | Moves Uninstall under Device as Factory Reset |
 | `controls: lateral hooks` | 1 file | Lateral hook call sites in `controlsd.py` |
 | `feat(planner): vTarget` | 7 files | Publishes `vTarget`, the plan speed at the actuator delay: the MPC speed capped at the plugin-adjusted cruise speed and at the speed `aTarget`'s own slope reaches (0.11.2's MPC only follows leads, and cruise is a separate `aTarget` candidate). It never implies more acceleration than `aTarget`; a set speed below `vEgo` makes it a destination |
-| `selfdrived: events_filter` | 2 files | `selfdrived.events_filter` hook at the end of `update_events`, plus its test |
+| `selfdrived: events_filter` | 3 files | `selfdrived.events_filter` hook at the end of `update_events`, and `selfdrived.not_running_filter`, which lets a plugin exempt processes from the `processNotRunning` engagement block (the result must be a subset of the real set), plus their tests |
 | `ui: version text` | 1 file | Drops the redundant version from the home screen when the branch name carries it |
 | `launch` | 2 files | Boot chain in `launch_chffrplus.sh` (plugin install, first boot, then c3_compat patches from the just-installed plugins, COD) and the comma three AGNOS 12.8 policy in `launch_env.sh` |
 | `first boot` | 1 file | `first_boot_setup.sh`: clones the plugins branch and COD release matching the installed channel; retried on every boot until both are in place, no reboot |
@@ -142,6 +142,7 @@ signatures and current consumers are in the plugins repo's
 |------|------|-------------------|
 | `car.cruise_initialized` | `openpilot/selfdrive/car/card.py` | When cruise control engages |
 | `selfdrived.events_filter` | `openpilot/selfdrive/selfdrived/selfdrived.py` | End of `update_events`, on the populated event set — lets car plugins filter events (engagement policies) |
+| `selfdrived.not_running_filter` | `openpilot/selfdrive/selfdrived/selfdrived.py` | Right after `not_running` is computed, before `processNotRunning` is decided — receives a frozenset and may return a subset of it; anything else is ignored. The upstream log and `not_running_prev` keep the full set; an empty result lets the camera checks and comm catch-all run |
 | `device.health_check` | `openpilot/selfdrive/plugins/plugind.py` | Every plugind full pass (5 s), accumulating a `{plugin: status}` dict |
 
 ### UI — `openpilot/selfdrive/`

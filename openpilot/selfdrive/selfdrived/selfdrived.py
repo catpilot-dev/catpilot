@@ -356,7 +356,11 @@ class SelfdriveD:
       if not_running != self.not_running_prev:
         cloudlog.event("process_not_running", not_running=not_running, error=True)
       self.not_running_prev = not_running
-    if self.sm.recv_frame['managerState'] and not_running:
+    # plugins may exempt processes from blocking engagement; a result that is not a subset of not_running is ignored
+    engage_blocking = hooks.run('selfdrived.not_running_filter', frozenset(not_running))
+    if not isinstance(engage_blocking, (set, frozenset)) or not engage_blocking <= not_running:
+      engage_blocking = not_running
+    if self.sm.recv_frame['managerState'] and engage_blocking:
       self.events.add(EventName.processNotRunning)
     else:
       if not SIMULATION and not self.rk.lagging:
