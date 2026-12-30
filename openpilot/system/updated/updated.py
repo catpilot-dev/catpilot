@@ -396,7 +396,8 @@ class Updater:
       ["git", "reset", "--hard"],
       ["git", "clean", "-xdff"],
       ["git", "submodule", "sync"],
-      ["git", "submodule", "update", "--init", "--recursive"],
+      # catpilot: --force, because c3_compat patches files in panda/ and git keeps the old commit over local changes
+      ["git", "submodule", "update", "--init", "--recursive", "--force"],
       ["git", "submodule", "foreach", "--recursive", "git", "reset", "--hard"],
     ]
     r = [run(cmd, OVERLAY_MERGED) for cmd in cmds]
