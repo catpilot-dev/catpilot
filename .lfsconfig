@@ -1,4 +1,4 @@
 [lfs]
-	url = https://huggingface.co/commaai/openpilot-lfs.git/info/lfs
+	url = https://github.com/commaai/openpilot.git/info/lfs
 	locksverify = false
 	fetchexclude = openpilot/selfdrive/modeld/models/big_*

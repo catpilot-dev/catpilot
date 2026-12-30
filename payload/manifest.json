@@ -1,13 +1,13 @@
 {
  "format": 1,
  "channel": "v1.0",
- "source_commit": "b8d4c96370ed20c1554ea674102b62f808cd9eaf",
+ "source_commit": "f86de9d3863733dded4b266d75164cdaf8ffcd74",
  "plugins_commit": "6f624c3904631b0eb943428810143e7244ed4da5",
  "plugins_branch": "release-v1.0",
  "cod_version": "1.0",
  "cod_file": "cod-v1.0.tar.gz",
  "cod_sha256": "afe73a1fd4686f346f68ecba5657ee573e182c7b42ffbde31b27298c29b8b62b",
- "bundle_sha256": "7d440cb54a385f8f9a6f973ffa02974c87c75a3a6bd0cc4178d126d40ac0fa50",
+ "bundle_sha256": "e95efac354897a9a4c56874510e6d4abfca47f004df97b9f2e0f205f14177bfb",
  "wheels": {
   "aiohappyeyeballs-2.6.2-py3-none-any.whl": "4708045e2d7a6c6bdf8aafa8ed39649eaf926a4543b54560659129e3365953c4",
   "aiohttp-3.13.5-cp312-cp312-manylinux2014_aarch64.manylinux_2_17_aarch64.manylinux_2_28_aarch64.whl": "a60eaa2d440cd4707696b52e40ed3e2b0f73f65be07fd0ef23b6b539c9c0b0b4",
