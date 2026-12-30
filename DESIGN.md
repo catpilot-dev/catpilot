@@ -226,8 +226,8 @@ the update: when that fails, the install or update fails, never the next boot. T
 `big_*` models (external GPU only, 765 MB) are excluded there, and for `lfs.py` by `launch_chffrplus.sh`,
 which sets `lfs.fetchexclude` in the git config of a comma three.
 
-Generated commits are only on release branches. `dev` starts at a release's source commit, and upstream's
-`master` is merged into it. A release's parent is its source commit, so the branch reads as openpilot's history, catpilot's
+Generated commits are only on release branches. `dev` stays at the current release's source
+commit until upstream's next release, then catpilot's commits are rebased onto that there. A release's parent is its source commit, so the branch reads as openpilot's history, catpilot's
 commits on top, then the release. A later release on the channel is stacked on the previous one
 (`--previous`), with its source commit as second parent, so the branch is never force-pushed. An install
 clones only the tip; an update from another channel also downloads the history once (about 90 MB).
