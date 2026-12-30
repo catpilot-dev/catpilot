@@ -260,6 +260,19 @@ class GuiApplication:
   def target_fps(self):
     return self._target_fps
 
+  def set_target_fps(self, fps: int):
+    # plugins (ui_mod) switch the frame rate on/offroad
+    if fps != self._target_fps:
+      rl.set_target_fps(fps)
+      self._target_fps = fps
+
+  def screen_frame(self) -> np.ndarray:
+    # plugins (screen_capture): the CPU-rendered frame, an (height, width, 4) uint8 RGBA view of the
+    # raylib_nb framebuffer, rows bottom-up (flip with [::-1]). Valid after init_window(); the view is
+    # overwritten by the next frame, so copy it if it is kept. Whatever is drawn before the read is in it:
+    # screen_capture reads in ui.pre_end_drawing on purpose, before the overlays that hook draws.
+    return rl.cpu.screen()
+
   def request_close(self):
     self._window_close_requested = True
 
@@ -647,7 +660,19 @@ class GuiApplication:
         if self._grid_size > 0:
           self._draw_grid()
 
+        try:
+          from openpilot.selfdrive.plugins.hooks import hooks
+          hooks.run('ui.pre_end_drawing', None)
+        except ImportError:
+          pass
+
         rl.end_drawing()
+
+        try:
+          from openpilot.selfdrive.plugins.hooks import hooks
+          hooks.run('ui.post_end_drawing', None)
+        except ImportError:
+          pass
 
         self._frame += 1
 

@@ -116,6 +116,7 @@ class HudRenderer(Widget):
 
     max_color = COLORS.GREY
     set_speed_color = COLORS.DARK_GREY
+    set_speed_text = None
     if self.is_cruise_set:
       set_speed_color = COLORS.WHITE
       if ui_state.status == UIStatus.ENGAGED:
@@ -124,6 +125,18 @@ class HudRenderer(Widget):
         max_color = COLORS.DISENGAGED
       elif ui_state.status == UIStatus.OVERRIDE:
         max_color = COLORS.OVERRIDE
+
+      # Plugin hook: override MAX block display (e.g., speed limit ceiling)
+      # Callback returns {"max_color": rl.Color, "set_speed_color": rl.Color, "set_speed_text": str} or None
+      try:
+        from openpilot.selfdrive.plugins.hooks import hooks
+        override = hooks.run('ui.hud_set_speed_override', None, max_color, set_speed_color, self.set_speed, ui_state.is_metric)
+        if override is not None:
+          max_color = override.get("max_color", max_color)
+          set_speed_color = override.get("set_speed_color", set_speed_color)
+          set_speed_text = override.get("set_speed_text", set_speed_text)
+      except ImportError:
+        pass
 
     max_text = tr("MAX")
     max_text_width = measure_text_cached(self._font_semi_bold, max_text, FONT_SIZES.max_speed).x
@@ -136,7 +149,8 @@ class HudRenderer(Widget):
       max_color,
     )
 
-    set_speed_text = CRUISE_DISABLED_CHAR if not self.is_cruise_set else str(round(self.set_speed))
+    if set_speed_text is None:
+      set_speed_text = CRUISE_DISABLED_CHAR if not self.is_cruise_set else str(round(self.set_speed))
     speed_text_width = measure_text_cached(self._font_bold, set_speed_text, FONT_SIZES.set_speed).x
     rl.draw_text_ex(
       self._font_bold,
