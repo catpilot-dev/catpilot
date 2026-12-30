@@ -48,6 +48,9 @@ dependencies = [
 
   # ui
   "comma-deps-raylib",
+
+  # catpilot: plugin bus (openpilot/selfdrive/plugins/plugin_bus.py) — upstream dropped pyzmq in #39157
+  "pyzmq==27.2.0",
 ]
 
 [project.optional-dependencies]

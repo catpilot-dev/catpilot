@@ -18,6 +18,12 @@ from openpilot.common.swaglog import cloudlog
 
 def launcher(proc: str, name: str) -> None:
   try:
+    # reset signal handlers inherited from manager (fork copies them);
+    # without this, manager's SIGTERM handler (sys.exit(1)) fires mid-native-call
+    # and raises SystemExit inside a raylib callback, causing SIGSEGV
+    signal.signal(signal.SIGTERM, signal.SIG_DFL)
+    signal.signal(signal.SIGINT, signal.SIG_DFL)
+
     # import the process
     mod = importlib.import_module(proc)
 
@@ -61,10 +67,15 @@ class ManagerProcess(ABC):
   enabled = True
   name = ""
   shutting_down = False
+  restart_if_crash = False  # catpilot: bring the process back when it dies (plugind kills the UI after a plugin install)
 
   @abstractmethod
   def start(self) -> None:
     pass
+
+  def restart(self) -> None:
+    self.stop(sig=signal.SIGKILL)
+    self.start()
 
   def stop(self, retry: bool = True, block: bool = True, sig: signal.Signals | None = None) -> int | None:
     if self.proc is None:
@@ -130,13 +141,14 @@ class ManagerProcess(ABC):
 class NativeProcess(ManagerProcess):
   launcher: Callable[..., None]
 
-  def __init__(self, name, cwd, cmdline, should_run, enabled=True):
+  def __init__(self, name, cwd, cmdline, should_run, enabled=True, restart_if_crash=False):
     self.name = name
     self.cwd = cwd
     self.cmdline = cmdline
     self.should_run = should_run
     self.enabled = enabled
     self.launcher = nativelauncher
+    self.restart_if_crash = restart_if_crash
 
   def start(self) -> None:
     # In case we only tried a non blocking stop we need to stop it before restarting
@@ -156,12 +168,13 @@ class NativeProcess(ManagerProcess):
 class PythonProcess(ManagerProcess):
   launcher: Callable[..., None]
 
-  def __init__(self, name, module, should_run, enabled=True):
+  def __init__(self, name, module, should_run, enabled=True, restart_if_crash=False):
     self.name = name
     self.module = module
     self.should_run = should_run
     self.enabled = enabled
     self.launcher = launcher
+    self.restart_if_crash = restart_if_crash
 
   def start(self) -> None:
     # In case we only tried a non blocking stop we need to stop it before restarting
@@ -225,6 +238,9 @@ def ensure_running(procs: ValuesView[ManagerProcess], started: bool, params: Par
   running = []
   for p in procs:
     if p.enabled and p.name not in not_run and p.should_run(started, params, CP):
+      if p.restart_if_crash and p.proc is not None and not p.proc.is_alive():
+        cloudlog.error(f'Restarting {p.name} (exitcode {p.proc.exitcode})')
+        p.restart()
       running.append(p)
     else:
       p.stop(block=False)
