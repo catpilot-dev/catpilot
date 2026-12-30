@@ -79,9 +79,8 @@ the device before you start.
 3. Connect to Wi-Fi, choose **Custom Software** and enter `install.catpilot.dev`.
    "Download Failed" means no Wi-Fi, a mistyped address, or (comma three) an
    AGNOS other than 12.8.
-4. The first boot takes several minutes. A release brings the plugins and Connect
-   on Device with it; `install.catpilot.dev/dev` downloads them, so that one needs
-   network and tries again on every boot until it succeeds.
+4. The first boot takes several minutes. The plugins and Connect on Device come
+   with the release.
 5. Drive to recalibrate before judging how it steers; the reset wiped the
    learned calibration.
 
