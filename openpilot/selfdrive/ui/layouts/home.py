@@ -85,7 +85,12 @@ class HomeLayout(Widget):
 
   def _setup_callbacks(self):
     self.update_alert.set_dismiss_callback(lambda: self._set_state(HomeLayoutState.HOME))
-    self.offroad_alert.set_dismiss_callback(lambda: self._set_state(HomeLayoutState.HOME))
+    self.offroad_alert.set_dismiss_callback(self._on_offroad_alert_close)
+
+  def _on_offroad_alert_close(self):
+    # catpilot: Close dismisses the alerts (OffroadAlert), so drop the header badge now, not at the next poll
+    self._set_state(HomeLayoutState.HOME)
+    self._refresh()
 
   def set_left_widget(self, widget):
     self._left_widget = widget

@@ -7,7 +7,6 @@ from openpilot.selfdrive.ui.ui_state import ui_state
 from openpilot.system.ui.lib.application import gui_app
 from openpilot.system.ui.lib.multilang import tr, trn
 from openpilot.system.ui.widgets import Widget, DialogResult
-from openpilot.system.ui.widgets.confirm_dialog import ConfirmDialog
 from openpilot.system.ui.widgets.list_view import button_item, text_item, ListItem
 from openpilot.system.ui.widgets.option_dialog import MultiOptionDialog
 from openpilot.system.ui.widgets.scroller_tici import Scroller
@@ -83,7 +82,6 @@ class SoftwareLayout(Widget):
       self._download_btn,
       self._install_btn,
       self._branch_btn,
-      button_item(lambda: tr("Uninstall"), lambda: tr("UNINSTALL"), callback=self._on_uninstall),
     ] + self._plugin_items, line_separator=True, spacing=0)
 
   def show_event(self):
@@ -176,14 +174,6 @@ class SoftwareLayout(Widget):
       self._waiting_for_updater = True
       self._waiting_start_ts = time.monotonic()
       subprocess.run("pkill -SIGHUP -f openpilot.system.updated.updated", shell=True)
-
-  def _on_uninstall(self):
-    def handle_uninstall_confirmation(result: DialogResult):
-      if result == DialogResult.CONFIRM:
-        ui_state.params.put_bool("DoUninstall", True, block=True)
-
-    dialog = ConfirmDialog(tr("Are you sure you want to uninstall?"), tr("Uninstall"), callback=handle_uninstall_confirmation)
-    gui_app.push_widget(dialog)
 
   def _on_install_update(self):
     # Trigger reboot to install update

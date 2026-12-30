@@ -15,6 +15,10 @@ from openpilot.system.ui.widgets.html_render import HtmlRenderer
 from openpilot.selfdrive.selfdrived.alertmanager import OFFROAD_ALERTS
 
 
+MUTED_ALERTS_KEY = "CatpilotMutedAlerts"  # catpilot: JSON list of [key, text] the user closed
+MUTED_ALERTS_MAX = 64
+
+
 class AlertColors:
   HIGH_SEVERITY = rl.Color(226, 44, 44, 255)
   LOW_SEVERITY = rl.Color(41, 41, 41, 255)
@@ -204,6 +208,39 @@ class OffroadAlert(AbstractAlert):
   def __init__(self):
     super().__init__(has_reboot_btn=False)
     self.sorted_alerts: list[AlertData] = []
+    # catpilot: alerts the user closed stay muted, persisted by (key, text); only a new alert shows
+    self._muted: list[list[str]] = self._load_muted()
+    self._shown: list[list[str]] = []
+
+  # catpilot: identity of an alert for muting. The text is constant per alert; "%1" carries volatile data (a
+  # temperature, a link speed) except where the text is just "%1" (Offroad_ChestnutPcieUnavailable): there extra is the message
+  @staticmethod
+  def _alert_id(key: str, alert_json: dict) -> list[str]:
+    text = alert_json.get("text", "")
+    return [key, alert_json.get("extra", "") if text == "%1" else text]
+
+  def _load_muted(self) -> list[list[str]]:
+    try:
+      muted = self.params.get(MUTED_ALERTS_KEY)
+      if isinstance(muted, list) and all(isinstance(m, list) and len(m) == 2 and all(isinstance(x, str) for x in m) for m in muted):
+        return muted[-MUTED_ALERTS_MAX:]
+    except Exception:
+      pass
+    return []
+
+  # catpilot: Close = mute the alerts currently shown (persisted), then the owner's dismiss callback (back to home)
+  def set_dismiss_callback(self, callback: Callable):
+    super().set_dismiss_callback(callback)
+
+    def close():
+      self._muted = ([m for m in self._muted if m not in self._shown] + self._shown)[-MUTED_ALERTS_MAX:]
+      try:
+        self.params.put(MUTED_ALERTS_KEY, self._muted, block=True)
+      except Exception:
+        pass
+      callback()
+
+    self.dismiss_btn.set_click_callback(close)
 
   def refresh(self):
     if not self.sorted_alerts:
@@ -213,6 +250,7 @@ class OffroadAlert(AbstractAlert):
     connectivity_needed = False
     excessive_actuation = False
 
+    self._shown = []
     for alert_data in self.sorted_alerts:
       text = ""
       alert_json = self.params.get(alert_data.key)
@@ -221,7 +259,10 @@ class OffroadAlert(AbstractAlert):
         text = alert_json.get("text", "").replace("%1", alert_json.get("extra", ""))
 
       alert_data.text = text
-      alert_data.visible = bool(text)
+      # catpilot: muted alerts are neither rendered nor counted
+      alert_data.visible = bool(text) and self._alert_id(alert_data.key, alert_json) not in self._muted
+      if alert_data.visible:
+        self._shown.append(self._alert_id(alert_data.key, alert_json))
 
       if alert_data.visible:
         active_count += 1
