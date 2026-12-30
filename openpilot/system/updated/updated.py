@@ -204,6 +204,12 @@ def finalize_update() -> None:
 
 
 def handle_agnos_update() -> None:
+  # catpilot: the comma three is held on AGNOS 12.8 (launch_env.sh) and this release carries no 12.8 images:
+  # whatever /VERSION says, never flash the manifest's AGNOS onto it
+  if HARDWARE.get_device_type() == 'tici':
+    cloudlog.info("comma three: AGNOS stays on 12.8, skipping the AGNOS update")
+    return
+
   from openpilot.common.hardware.comma.agnos import flash_agnos_update, get_target_slot_number
 
   cur_version = HARDWARE.get_os_version()
@@ -394,7 +400,8 @@ class Updater:
       ["git", *nolfs, "reset", "--hard"],
       ["git", "clean", "-xdff"],
       ["git", "submodule", "sync"],
-      ["git", "submodule", "update", "--init", "--recursive"],
+      # catpilot: --force, because c3_compat patches files in panda/ and git keeps the old commit over local changes
+      ["git", "submodule", "update", "--init", "--recursive", "--force"],
       ["git", "submodule", "foreach", "--recursive", "git", "reset", "--hard"],
     ]
     r = [run(cmd, OVERLAY_MERGED) for cmd in cmds]
