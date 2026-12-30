@@ -124,6 +124,11 @@ void Panda::set_can_fd_auto(uint16_t bus, bool enabled) {
   handle->control_write(0xe8, bus, enabled);
 }
 
+void Panda::set_can_speed_kbps(uint16_t bus, uint16_t speed_kbps) {
+  // control 0xde takes the speed in units of 100 bit/s
+  handle->control_write(0xde, bus, speed_kbps * 10);
+}
+
 
 static uint8_t len_to_dlc(uint8_t len) {
   if (len <= 8) {

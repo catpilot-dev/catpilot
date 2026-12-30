@@ -9,6 +9,10 @@ from openpilot.common.basedir import BASEDIR
 from openpilot.common.params import Params
 from openpilot.common.hardware import HARDWARE
 from openpilot.common.swaglog import cloudlog
+from openpilot.selfdrive.pandad.can_speed import keep_bus2_speed
+
+# Panda() connects set every bus to 500 kbit/s: re-apply CanSpeedBus2Kbps (if set) right after each one
+keep_bus2_speed(Panda)
 
 
 def panda_ready() -> bool:

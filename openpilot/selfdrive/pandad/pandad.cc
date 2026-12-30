@@ -16,12 +16,18 @@
 #include "common/timing.h"
 #include "common/util.h"
 #include "common/hardware/hw.h"
+#include "selfdrive/pandad/can_speed.h"
 
 #define MAX_IR_PANDA_VAL 50
 #define CUTOFF_IL 400
 #define SATURATE_IL 1000
 
 ExitHandler do_exit;
+
+// Optional K-CAN speed for panda bus 2 (param CanSpeedBus2Kbps). Read once at start
+// (a change takes effect after a reboot). nullopt = param absent/invalid = stock speed, never touched.
+static constexpr uint16_t CAN_SPEED_BUS = 2;
+static std::optional<uint16_t> bus2_speed_kbps;
 
 Panda *connect(std::string serial) {
   std::unique_ptr<Panda> panda;
@@ -38,6 +44,11 @@ Panda *connect(std::string serial) {
 
   for (int i = 0; i < PANDA_CAN_CNT; i++) {
     panda->set_can_fd_auto(i, true);
+  }
+
+  if (bus2_speed_kbps) {
+    panda->set_can_speed_kbps(CAN_SPEED_BUS, *bus2_speed_kbps);
+    LOGW("CAN bus 2 speed set to %d kbps", *bus2_speed_kbps);
   }
 
   if (!panda->up_to_date() && !getenv("BOARDD_SKIP_FW_CHECK")) {
@@ -178,6 +189,20 @@ std::optional<bool> send_panda_states(PubMaster *pm, Panda *panda, bool is_onroa
   }
 
   bool ignition_local = (health.flags_pkt & (HEALTH_FLAG_IGNITION_LINE | HEALTH_FLAG_IGNITION_CAN)) != 0U;
+
+  // Keep bus 2 at the configured speed. After a panda MCU reset (no reconnect) the panda is back SILENT at
+  // the default speed; this must run before the SILENT -> NO_OUTPUT step below so it is never non-silent
+  // at the wrong speed. Log only the first mismatch of a streak: a read-back that never matches must not flood.
+  static bool bus2_mismatch_logged = false;
+  if (can_speed_needs_fix(bus2_speed_kbps, can_health[CAN_SPEED_BUS].can_speed)) {
+    panda->set_can_speed_kbps(CAN_SPEED_BUS, *bus2_speed_kbps);
+    if (!bus2_mismatch_logged) {
+      LOGW("CAN bus 2 speed %d -> %d kbps re-applied", can_health[CAN_SPEED_BUS].can_speed, *bus2_speed_kbps);
+      bus2_mismatch_logged = true;
+    }
+  } else {
+    bus2_mismatch_logged = false;
+  }
 
   // Make sure CAN buses are live: safety_setter_thread does not work if Panda CAN are silent and there is only one other CAN node
   if (health.safety_mode_pkt == (uint8_t)(cereal::CarParams::SafetyModel::SILENT)) {
@@ -406,6 +431,12 @@ void pandad_main_thread(std::string serial) {
       return;
     }
     serial = serials[0];
+  }
+
+  std::string bus2_param = Params().get("CanSpeedBus2Kbps");
+  bus2_speed_kbps = parse_can_speed_kbps(bus2_param);
+  if (!bus2_param.empty() && !bus2_speed_kbps) {
+    LOGW("ignoring invalid CanSpeedBus2Kbps param");
   }
 
   LOGW("connecting to panda: %s", serial.c_str());
