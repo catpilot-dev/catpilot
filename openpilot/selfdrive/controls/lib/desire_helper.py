@@ -1,6 +1,8 @@
+from opendbc.car.structs import car
 from openpilot.cereal import log
 from openpilot.common.constants import CV
 from openpilot.common.realtime import DT_MDL
+from openpilot.selfdrive.plugins.hooks import hooks
 
 LaneChangeState = log.LaneChangeState
 LaneChangeDirection = log.LaneChangeDirection
@@ -18,6 +20,8 @@ class DesireHelper:
     self.prev_steering_pressed = False
     self.steering_pressed = False
     self.desire = log.Desire.none
+    # the first hooks.run loads the plugins: here, not in modeld's first frame
+    hooks.run('desire.lane_change_confirm', False, car.CarState.new_message(), False)
 
   @staticmethod
   def get_lane_change_direction(CS):
@@ -27,6 +31,7 @@ class DesireHelper:
     v_ego = carstate.vEgo
     one_blinker = carstate.leftBlinker != carstate.rightBlinker
     below_lane_change_speed = v_ego < LANE_CHANGE_SPEED_MIN
+    auto = hooks.run('desire.lane_change_confirm', False, carstate, lateral_active)  # every update: the plugin counts time in it
 
     # only count steering presses that start after engaging
     self.steering_pressed = lateral_active and carstate.steeringPressed and (self.steering_pressed or not self.prev_steering_pressed)
@@ -58,7 +63,7 @@ class DesireHelper:
           self.lane_change_state = LaneChangeState.off
           self.lane_change_direction = LaneChangeDirection.none
           self.lane_change_timer = 0.0
-        elif torque_applied and not blindspot_detected:
+        elif (torque_applied or auto is True) and not blindspot_detected:
           self.lane_change_state = LaneChangeState.laneChangeStarting
           self.lane_change_timer = 0.0
 

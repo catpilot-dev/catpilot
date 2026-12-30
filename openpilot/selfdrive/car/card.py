@@ -20,6 +20,7 @@ from opendbc.car.car_helpers import get_car, interfaces
 from opendbc.car.interfaces import CarInterfaceBase, RadarInterfaceBase
 from openpilot.selfdrive.pandad import can_capnp_to_list, can_list_to_can_capnp
 from openpilot.selfdrive.car.cruise import VCruiseHelper
+from openpilot.selfdrive.plugins.hooks import hooks
 
 REPLAY = "REPLAY" in os.environ
 
@@ -102,6 +103,9 @@ class Car:
       self.RI = interfaces[self.CI.CP.carFingerprint].RadarInterface(self.CI.CP)
       self.CP = self.CI.CP
 
+      # start-up diagnostics window: pandad still holds ELM327 safety until FirmwareQueryDone is written
+      hooks.run('car.post_fingerprint', None, self.CP, *self.can_callbacks)
+
       # continue onto next fingerprinting step in pandad
       self.params.put_bool("FirmwareQueryDone", True, block=True)
     else:
@@ -181,16 +185,26 @@ class Car:
     if can_rcv_valid and REPLAY:
       self.can_log_mono_time = messaging.log_from_bytes(can_strs[0]).logMonoTime
 
-    self.v_cruise_helper.update_v_cruise(CS, self.sm['carControl'].enabled, self.is_metric)
-    if self.sm['carControl'].enabled and not self.CC_prev.enabled:
+    CS = self._update_v_cruise(CS)
+
+    return CS, RD
+
+  def _update_v_cruise(self, CS: car.CarState) -> car.CarState:
+    enabled = self.sm['carControl'].enabled
+    prev_enabled = self.CC_prev.enabled
+    # Plugins may seed the set speed before the stock button step, or amend it right after (callbacks mutate the helper)
+    hooks.run('car.v_cruise_update', None, self.v_cruise_helper, CS, enabled, prev_enabled)
+    self.v_cruise_helper.update_v_cruise(CS, enabled, self.is_metric)
+    if enabled and not prev_enabled:
       # Use CarState w/ buttons from the step selfdrived enables on
       self.v_cruise_helper.initialize_v_cruise(self.CS_prev, self.initial_cruise_speed)
+      hooks.run('car.cruise_initialized', None, self.v_cruise_helper, self.CS_prev)
+    hooks.run('car.v_cruise_updated', None, self.v_cruise_helper, CS, enabled, prev_enabled)
 
     # TODO: mirror the carState.cruiseState struct?
     CS.vCruise = float(self.v_cruise_helper.v_cruise_kph)
     CS.vCruiseCluster = float(self.v_cruise_helper.v_cruise_cluster_kph)
-
-    return CS, RD
+    return CS
 
   def state_publish(self, CS: car.CarState, RD: structs.RadarDataT | None):
     """carState and carParams publish loop"""
@@ -275,6 +289,7 @@ class Car:
 
 def main():
   config_realtime_process(4, Priority.CTRL_HIGH)
+  hooks._ensure_loaded()  # load car plugins before fingerprinting
   car = Car()
   car.card_thread()
 

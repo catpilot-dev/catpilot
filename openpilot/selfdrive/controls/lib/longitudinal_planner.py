@@ -15,12 +15,21 @@ from openpilot.selfdrive.controls.lib.longitudinal_mpc_lib.long_mpc import T_IDX
 from openpilot.selfdrive.controls.lib.drive_helpers import CONTROL_N, get_accel_from_plan, should_stop
 from openpilot.selfdrive.car.cruise import V_CRUISE_MAX, V_CRUISE_UNSET
 from openpilot.common.swaglog import cloudlog
+from openpilot.selfdrive.plugins.hooks import hooks
 
 J_CRUISE_VALS = [1.6, 1.2, 0.8, 0.6]
 J_CRUISE_BP = [0., 10.0, 25., 40.]
 A_CRUISE_MIN = -0.5
 A_FORCE_DECEL_MIN = -1.2  # unresponsive driver, soft disable
 CONTROL_N_T_IDX = ModelConstants.T_IDXS[:CONTROL_N]
+
+
+def hook_allows(hook_name, *args) -> bool:
+  """catpilot: ask plugins whether an upstream planner feature stays on. Fail-safe to upstream: only an
+  explicit boolean False from a plugin switches the feature off; no plugin, a plugin that raises (the
+  registry returns the default) or any other return value leaves it on."""
+  enabled = hooks.run(hook_name, True, *args)
+  return not (isinstance(enabled, (bool, np.bool_)) and not enabled)
 
 
 def get_cruise_accel(v_cruise, v_ego, a_cruise_prev, a_target_prev, dt, a_min=A_CRUISE_MIN):
@@ -54,6 +63,8 @@ class LongitudinalPlanner:
     personality = sm['selfdriveState'].personality
     v_cruise_kph = min(sm['carState'].vCruise, V_CRUISE_MAX)
     v_cruise = v_cruise_kph * CV.KPH_TO_MS
+    # Plugin hook: allow plugins to modify v_cruise (speed limit enforcement, curve speed)
+    v_cruise = hooks.run('planner.v_cruise', v_cruise, v_ego, sm)
     a_cruise_min = A_CRUISE_MIN
     if sm['controlsState'].forceDecel:
       v_cruise = 0.0
@@ -105,6 +116,10 @@ class LongitudinalPlanner:
                                               action_t=action_t)
     output_should_stop_mpc = should_stop(v_ego, output_a_target_mpc)
     curve_offset = self.curve_speed.update(sm['modelV2'], sm['vehicleParameters'].roll)
+    # catpilot hook: a plugin that owns curve speed (speedlimitd) may neutralise upstream's CurveSpeed.
+    # It keeps updating (so re-enabling does not jump); only its offset is dropped, here and for AccelBoost's gate.
+    if not hook_allows('planner.curve_speed_enabled', sm):
+      curve_offset = 0.0
     output_a_target_e2e = sm['modelV2'].action.desiredAcceleration + curve_offset
     output_should_stop_e2e = sm['modelV2'].action.shouldStop
 
