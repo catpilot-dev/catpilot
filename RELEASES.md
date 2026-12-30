@@ -23,7 +23,7 @@ catpilot v1.0 (2026-12)
 * Tested on one comma three in a BMW E90: installing on a freshly flashed AGNOS 12.8, updating
   from v0.11.2, and driving. Not tested: comma 3X and comma four
 * Known limits: tapping the screen at power-on for AGNOS's reset can show a black screen on a
-  comma three that runs catpilot; the external GPU model is not included; BMW needs catpilot's
+  comma three that runs catpilot; a comma three does not download the external GPU model; BMW needs catpilot's
   panda firmware, which the installer does not flash and which running stock openpilot replaces
 
 catpilot v0.11.2 (2026-11-09)

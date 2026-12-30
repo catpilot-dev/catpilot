@@ -219,9 +219,10 @@ source commit, a plugins commit and a COD tarball. That commit only adds `payloa
 otherwise download on its first boot. Everything else is the source tree.
 
 LFS files stay pointers, as in openpilot. openpilot 1.0 fetches them with its own client (`lfs.py`), but the
-installer of AGNOS 12.8 and the updater of v0.11.2 only have standard git-lfs. So `.lfsconfig` names the
-standard LFS server openpilot used before (it still serves 1.0's files), and git-lfs downloads the files
-during the clone or the update: when that fails, the install or update fails, never the next boot. The
+installer of AGNOS 12.8 and the updater of v0.11.2 only have standard git-lfs. So `.lfsconfig` names a
+standard LFS server, the one of openpilot's GitHub repo: it has all of 1.0's files, and an install needs no
+host but GitHub (huggingface.co is often blocked in China). git-lfs downloads the files during the clone or
+the update: when that fails, the install or update fails, never the next boot. The
 `big_*` models (external GPU only, 765 MB) are excluded there, and for `lfs.py` by `launch_chffrplus.sh`,
 which sets `lfs.fetchexclude` in the git config of a comma three.
 
